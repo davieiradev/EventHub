@@ -1,0 +1,454 @@
+import React, { useState, useMemo, useEffect, createContext, useContext } from 'react';
+import { 
+  Search, Filter, Calendar, Users, MapPin, Menu, X, 
+  LogOut, User, MessageSquare, History, Bookmark, Compass, 
+  Plus, CheckCircle2, ChevronDown, Info
+} from 'lucide-react';
+
+// --- PALETA DE CORES (Adobe Color Theme) ---
+// #035AA6 (Azul Escuro Principal)
+// #049DD9 (Azul Claro)
+// #04B2D9 (Ciano)
+// #F2C438 (Amarelo Principal)
+// #F2F2F2 (Fundo Cinza Claro)
+
+// --- DADOS MOCADOS (Mock Data) ---
+const MOCK_EVENTS = [
+  {
+    id: 1,
+    title: "Corrida Comunitária 5K no Parque",
+    categories: ["Esportes", "Comunitário"],
+    date: "Sábado, 28/Mai",
+    time: "08:00",
+    location: "Parque Central",
+    spotsAvailable: 25,
+    totalSpots: 100,
+    organizer: "Associação Atlética Local",
+    image: "https://images.unsplash.com/photo-1552674605-15c2145efa38?auto=format&fit=crop&q=80&w=600&h=400",
+    description: "Junte-se a nós para a nossa corrida anual de 5K. Um evento focado na saúde, bem-estar e integração da nossa comunidade. O evento é gratuito e aberto a todas as idades."
+  },
+  {
+    id: 2,
+    title: "Workshop de Fotografia para Iniciantes",
+    categories: ["Educação", "Workshop"],
+    date: "Domingo, 29/Mai",
+    time: "14:00",
+    location: "Centro Cultural",
+    spotsAvailable: 12,
+    totalSpots: 30,
+    organizer: "Coletivo Foco",
+    image: "https://images.unsplash.com/photo-1542038784456-1ea8e935640e?auto=format&fit=crop&q=80&w=600&h=400",
+    description: "Aprenda os conceitos básicos da fotografia digital, incluindo abertura, velocidade do obturador e ISO. Traga a sua câmara ou smartphone!"
+  },
+  {
+    id: 3,
+    title: "Galeria de Arte Local: Novos Talentos",
+    categories: ["Cultural", "Exposição"],
+    date: "Qui-Dom, 02-05/Jun",
+    time: "10:00 - 18:00",
+    location: "Galeria Municipal",
+    spotsAvailable: "Ilimitado",
+    totalSpots: "Ilimitado",
+    organizer: "Secretaria de Cultura",
+    image: "https://images.unsplash.com/photo-1536924940846-227afb31e2a5?auto=format&fit=crop&q=80&w=600&h=400",
+    description: "Uma exposição destacando o trabalho de artistas emergentes da nossa cidade. Pinturas, esculturas e instalações interativas."
+  },
+  {
+    id: 4,
+    title: "Palestra: Futuro da Tecnologia em Cidades",
+    categories: ["Acadêmico", "Educação"],
+    date: "Quarta, 01/Jun",
+    time: "19:00",
+    location: "Auditório Universitário",
+    spotsAvailable: 5,
+    totalSpots: 50,
+    organizer: "Polo de Inovação",
+    image: "https://images.unsplash.com/photo-1475669698648-2f144fcaaeb1?auto=format&fit=crop&q=80&w=600&h=400",
+    description: "Especialistas discutem como a inteligência artificial e a IoT moldarão os espaços urbanos na próxima década."
+  },
+  {
+    id: 5,
+    title: "Torneio Amador de Vôlei de Praia",
+    categories: ["Esportes", "Comunitário"],
+    date: "Sábado, 04/Jun",
+    time: "09:00",
+    location: "Praia de São João",
+    spotsAvailable: 10,
+    totalSpots: 40,
+    organizer: "Liga Esportiva",
+    image: "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&q=80&w=600&h=400",
+    description: "Inscreva a sua dupla e venha competir de forma amigável no nosso torneio de verão."
+  },
+  {
+    id: 6,
+    title: "Encontro de Networking para Empreendedores",
+    categories: ["Networking", "Negócios"],
+    date: "Terça, 07/Jun",
+    time: "18:30",
+    location: "Hub Coworking",
+    spotsAvailable: 20,
+    totalSpots: 60,
+    organizer: "Câmara de Comércio",
+    image: "https://images.unsplash.com/photo-1515169067868-5387ec356754?auto=format&fit=crop&q=80&w=600&h=400",
+    description: "Conecte-se com outros profissionais locais, partilhe ideias e expanda a sua rede de contactos."
+  }
+];
+
+// --- SISTEMA DE TOAST (Notificações) ---
+const ToastContext = createContext();
+
+const ToastProvider = ({ children }) => {
+  const [toasts, setToasts] = useState([]);
+
+  const addToast = (message, type = 'success') => {
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3000);
+  };
+
+  return (
+    <ToastContext.Provider value={{ addToast }}>
+      {children}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+        {toasts.map(toast => (
+          <div 
+            key={toast.id} 
+            className={`px-4 py-3 rounded shadow-lg text-white flex items-center gap-2 animate-bounce-in
+              ${toast.type === 'success' ? 'bg-[#049DD9]' : 'bg-red-500'}`}
+          >
+            {toast.type === 'success' ? <CheckCircle2 size={20} /> : <Info size={20} />}
+            {toast.message}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+};
+
+const useToast = () => useContext(ToastContext);
+
+// --- COMPONENTES DA UI ---
+
+const Button = ({ children, variant = 'primary', className = '', ...props }) => {
+  const baseStyle = "px-4 py-2 font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2";
+  const variants = {
+    primary: "bg-[#F2C438] hover:bg-[#d9ae2e] text-[#035AA6]",
+    secondary: "bg-[#049DD9] hover:bg-[#038bc2] text-white",
+    outline: "border-2 border-[#035AA6] text-[#035AA6] hover:bg-[#035AA6] hover:text-white",
+    ghost: "bg-transparent text-[#035AA6] hover:bg-gray-100"
+  };
+
+  return (
+    <button className={`${baseStyle} ${variants[variant]} ${className}`} {...props}>
+      {children}
+    </button>
+  );
+};
+
+const EventCard = ({ event, onViewDetails }) => (
+  <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col h-full border border-gray-100">
+    <div className="relative h-48 w-full">
+      <img src={event.image} alt={event.title} className="w-full h-full object-cover" />
+      <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-2 py-1 rounded text-xs font-bold text-[#035AA6]">
+        {event.categories[0]}
+      </div>
+    </div>
+    
+    <div className="p-5 flex flex-col flex-grow">
+      <h3 className="text-lg font-bold text-[#035AA6] mb-3 leading-tight">{event.title}</h3>
+      
+      <div className="flex flex-col gap-2 text-sm text-gray-600 mb-6 flex-grow">
+        <div className="flex items-center gap-2">
+          <Bookmark size={16} className="text-[#049DD9]" />
+          <span>{event.categories.join(", ")}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Calendar size={16} className="text-[#049DD9]" />
+          <span>{event.date} • {event.time}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <MapPin size={16} className="text-[#049DD9]" />
+          <span className="truncate">{event.location}</span>
+        </div>
+        <div className="flex items-center gap-2 mt-1">
+          <Users size={16} className="text-[#F2C438]" />
+          <span className="font-medium text-gray-800">
+            Vagas: {event.spotsAvailable} {typeof event.spotsAvailable === 'number' ? 'disponíveis' : ''}
+          </span>
+        </div>
+      </div>
+      
+      <Button variant="primary" className="w-full mt-auto" onClick={() => onViewDetails(event)}>
+        Ver Detalhes
+      </Button>
+    </div>
+  </div>
+);
+
+const SidebarItem = ({ icon: Icon, text, active, onClick }) => (
+  <button 
+    onClick={onClick}
+    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors font-medium
+      ${active 
+        ? 'bg-blue-50 text-[#035AA6] border-l-4 border-[#035AA6]' 
+        : 'text-gray-600 hover:bg-gray-100 hover:text-[#035AA6] border-l-4 border-transparent'
+      }`}
+  >
+    <Icon size={20} className={active ? "text-[#035AA6]" : "text-gray-500"} />
+    <span>{text}</span>
+  </button>
+);
+
+// --- COMPONENTE PRINCIPAL ---
+
+const MainDashboard = () => {
+  const [isSidebarOpen, setSidebarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('discovery');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Todas as Categorias');
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  
+  // Simulação de carregamento de dados (como useQuery do TanStack)
+  const [isLoading, setIsLoading] = useState(true);
+  const [events, setEvents] = useState([]);
+  
+  const { addToast } = useToast();
+
+  useEffect(() => {
+    // Simulando um fetch de rede
+    const timer = setTimeout(() => {
+      setEvents(MOCK_EVENTS);
+      setIsLoading(false);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const allCategories = ['Todas as Categorias', ...new Set(MOCK_EVENTS.flatMap(e => e.categories))];
+
+  // Hook useMemo para filtragem eficiente
+  const filteredEvents = useMemo(() => {
+    return events.filter(event => {
+      const matchesSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                            event.location.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = selectedCategory === 'Todas as Categorias' || event.categories.includes(selectedCategory);
+      return matchesSearch && matchesCategory;
+    });
+  }, [events, searchQuery, selectedCategory]);
+
+  const handleConfirmPresence = () => {
+    addToast(`Presença confirmada em "${selectedEvent.title}"!`);
+    setSelectedEvent(null);
+  };
+
+  const renderContent = () => {
+    if (selectedEvent) {
+      // VISÃO DE DETALHES DO EVENTO
+      return (
+        <div className="animate-fade-in max-w-4xl mx-auto">
+          <button 
+            onClick={() => setSelectedEvent(null)}
+            className="mb-4 text-[#049DD9] hover:underline flex items-center gap-1 font-medium"
+          >
+            ← Voltar à Exploração
+          </button>
+          <div className="bg-white rounded-2xl overflow-hidden shadow-sm">
+            <div className="h-64 w-full bg-gray-200 relative">
+               <img src={selectedEvent.image} alt={selectedEvent.title} className="w-full h-full object-cover" />
+            </div>
+            <div className="p-8">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+                <div className="flex-1">
+                  <div className="flex gap-2 mb-3">
+                    {selectedEvent.categories.map(c => (
+                      <span key={c} className="bg-blue-100 text-[#035AA6] text-xs font-bold px-3 py-1 rounded-full">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                  <h1 className="text-3xl font-bold text-[#035AA6] mb-4">{selectedEvent.title}</h1>
+                  <p className="text-gray-600 mb-6 leading-relaxed">{selectedEvent.description}</p>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-gray-700">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-50 rounded-lg text-[#049DD9]"><Calendar size={20} /></div>
+                      <div>
+                        <p className="font-semibold text-sm">Data e Hora</p>
+                        <p className="text-sm">{selectedEvent.date} às {selectedEvent.time}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-50 rounded-lg text-[#049DD9]"><MapPin size={20} /></div>
+                      <div>
+                        <p className="font-semibold text-sm">Local</p>
+                        <p className="text-sm">{selectedEvent.location}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-50 rounded-lg text-[#049DD9]"><User size={20} /></div>
+                      <div>
+                        <p className="font-semibold text-sm">Organizador</p>
+                        <p className="text-sm">{selectedEvent.organizer}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-yellow-50 rounded-lg text-[#F2C438]"><Users size={20} /></div>
+                      <div>
+                        <p className="font-semibold text-sm">Vagas</p>
+                        <p className="text-sm">{selectedEvent.spotsAvailable} de {selectedEvent.totalSpots}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="w-full md:w-72 bg-gray-50 p-6 rounded-xl border border-gray-100 flex flex-col gap-4">
+                  <h3 className="font-bold text-[#035AA6] text-lg">Inscrever-se</h3>
+                  <p className="text-sm text-gray-600">Garanta o seu lugar neste evento antes que as vagas esgotem.</p>
+                  <Button variant="secondary" className="w-full mt-2 py-3" onClick={handleConfirmPresence}>
+                    Confirmar Presença
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // VISÃO DE EXPLORAÇÃO (Lista)
+    return (
+      <div className="animate-fade-in">
+        <h1 className="text-3xl font-bold text-[#035AA6] mb-8">Explorar Eventos</h1>
+        
+        {/* Barra de Pesquisa e Filtros */}
+        <div className="flex flex-col md:flex-row gap-4 mb-8">
+          <div className="relative flex-grow">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <Search className="text-[#035AA6]" size={20} />
+            </div>
+            <input 
+              type="text" 
+              placeholder="Encontre o seu próximo evento local..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-12 pr-4 py-3 rounded-xl border-none ring-2 ring-transparent focus:ring-[#F2C438] bg-[#F2C438] text-[#035AA6] placeholder-[#035AA6]/70 font-medium transition-all shadow-sm"
+            />
+          </div>
+          
+          <div className="relative min-w-[200px]">
+            <select 
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="w-full appearance-none pl-4 pr-10 py-3 rounded-xl bg-white border border-gray-200 text-[#035AA6] font-medium focus:ring-2 focus:ring-[#049DD9] shadow-sm cursor-pointer"
+            >
+              {allCategories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+            <Filter className="absolute right-4 top-3.5 text-gray-400 pointer-events-none" size={20} />
+          </div>
+        </div>
+
+        {/* Grelha de Eventos */}
+        {isLoading ? (
+          <div className="flex justify-center items-center py-20">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#035AA6]"></div>
+          </div>
+        ) : filteredEvents.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredEvents.map(event => (
+              <EventCard key={event.id} event={event} onViewDetails={setSelectedEvent} />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-20 bg-white rounded-xl shadow-sm border border-gray-100">
+            <Compass size={48} className="mx-auto text-gray-300 mb-4" />
+            <h3 className="text-xl font-bold text-gray-700 mb-2">Nenhum evento encontrado</h3>
+            <p className="text-gray-500">Tente ajustar a sua pesquisa ou filtros.</p>
+            <Button variant="ghost" className="mt-4 mx-auto" onClick={() => { setSearchQuery(''); setSelectedCategory('Todas as Categorias'); }}>
+              Limpar Filtros
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex h-screen bg-[#F2F2F2] font-sans">
+      
+      {/* --- SIDEBAR MOBILE OVERLAY --- */}
+      {isSidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
+
+      {/* --- SIDEBAR PRINCIPAL --- */}
+      <aside className={`fixed md:static inset-y-0 left-0 w-64 bg-white shadow-xl md:shadow-none md:border-r border-gray-200 z-50 transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col`}>
+        <div className="p-6 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="bg-[#035AA6] text-white p-1.5 rounded-lg font-black text-xl leading-none">EH</div>
+            <span className="text-2xl font-bold text-[#035AA6]">EventHub</span>
+          </div>
+          <button className="md:hidden text-gray-500" onClick={() => setSidebarOpen(false)}>
+            <X size={24} />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-4 flex flex-col gap-1 overflow-y-auto mt-4">
+          <SidebarItem icon={Compass} text="Descobrir Eventos" active={activeTab === 'discovery'} onClick={() => {setActiveTab('discovery'); setSelectedEvent(null); setSidebarOpen(false);}} />
+          <SidebarItem icon={Calendar} text="Minhas Inscrições" active={activeTab === 'registrations'} onClick={() => {setActiveTab('registrations'); setSidebarOpen(false);}} />
+          <SidebarItem icon={History} text="Histórico e Avaliações" active={activeTab === 'history'} onClick={() => setSidebarOpen(false)} />
+          <SidebarItem icon={MessageSquare} text="Comunidade" active={activeTab === 'discussions'} onClick={() => setSidebarOpen(false)} />
+          
+          <div className="mt-auto pt-8 pb-4">
+            <div className="border-t border-gray-100 mb-4 pt-4"></div>
+            <SidebarItem icon={User} text="O Meu Perfil" active={activeTab === 'profile'} onClick={() => setSidebarOpen(false)} />
+            <SidebarItem icon={LogOut} text="Sair" active={false} onClick={() => {}} />
+          </div>
+        </nav>
+      </aside>
+
+      {/* --- ÁREA PRINCIPAL --- */}
+      <main className="flex-1 flex flex-col overflow-hidden relative">
+        
+        {/* Mobile Header */}
+        <header className="bg-white p-4 shadow-sm flex items-center justify-between md:hidden z-30">
+          <div className="flex items-center gap-2">
+            <div className="bg-[#035AA6] text-white p-1 rounded font-black text-sm">EH</div>
+          </div>
+          <button onClick={() => setSidebarOpen(true)} className="text-[#035AA6]">
+            <Menu size={28} />
+          </button>
+        </header>
+
+        {/* Content Area */}
+        <div className="flex-1 overflow-y-auto p-6 md:p-10">
+          {renderContent()}
+        </div>
+
+        {/* Floating Action Button (FAB) - Apenas para Organizadores (Simulado) */}
+        {!selectedEvent && (
+          <button 
+            onClick={() => addToast('Abrindo formulário de criação de evento...', 'success')}
+            className="fixed bottom-8 right-8 bg-[#F2C438] text-[#035AA6] rounded-full p-4 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200 z-40 group flex items-center gap-2"
+          >
+            <span className="font-bold max-w-0 overflow-hidden whitespace-nowrap group-hover:max-w-xs transition-all duration-300 ease-in-out opacity-0 group-hover:opacity-100 group-hover:mr-2">
+              Crie o Seu Evento!
+            </span>
+            <Plus size={28} />
+          </button>
+        )}
+      </main>
+
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <MainDashboard />
+    </ToastProvider>
+  );
+}
